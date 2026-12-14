@@ -42,19 +42,19 @@ body.nycmode #bPost{display:none}
 #nyc .lbl{position:absolute;transform:translate(-50%,-50%);font-size:2.2vh;letter-spacing:.14em;text-transform:uppercase;color:rgba(235,240,250,.5);text-shadow:0 1px 3px #000;white-space:nowrap}
 #nyc .lbl.stn{color:#fff;font-size:2.5vh;letter-spacing:.03em;text-transform:none;background:rgba(5,8,20,.6);padding:.1em .5em;border-radius:.5em}
 #nyc .lbl.stn.l{transform:translate(0,-50%)}#nyc .lbl.stn.r{transform:translate(-100%,-50%)}
-.board{position:absolute;left:1.2vw;top:2vh;bottom:2vh;width:38.5vw;background:rgba(6,9,22,.84);border:1px solid rgba(255,255,255,.12);border-radius:1.6vh;padding:1.6vh 1.3vw;display:flex;flex-direction:column;gap:.8vh;overflow:hidden}
+.board{position:absolute;left:1.2vw;top:2vh;bottom:2vh;width:38.5vw;background:rgba(6,9,22,.84);border:1px solid rgba(255,255,255,.12);border-radius:1.6vh;padding:1.6vh 1.3vw;display:flex;flex-direction:column;gap:.6vh;overflow:hidden}
 .board header{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
-.board .tm{font-size:6vh;font-weight:600;line-height:1;white-space:nowrap}
+.board .tm{font-size:5.2vh;font-weight:600;line-height:1;white-space:nowrap}
 .board small{font-size:.55em}
 .board .wxs{font-size:2.6vh;color:#c9d0de;text-align:right;flex:1;min-width:0}
 .board .tm small{margin-left:.15em}
-.board .st{border-top:1px solid rgba(255,255,255,.1);padding-top:.7vh}
-.board .sn{display:flex;align-items:center;gap:.45em;font-size:2.7vh;font-weight:600}
+.board .st{border-top:1px solid rgba(255,255,255,.1);padding-top:.55vh}
+.board .sn{display:flex;align-items:center;gap:.45em;font-size:2.5vh;font-weight:600}
 .board .sn small{font-weight:400;color:#9aa3b8;font-size:.85em}
 .board .sn span{margin-left:auto;display:flex;gap:.25em}
 #nyc .bl{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:50%;color:#fff;font-weight:600;font-size:.85em;line-height:1;flex:none}
 #nyc .bl.dk{color:#1b1b1b}
-.board .dr{display:flex;align-items:center;gap:.7em;font-size:2.6vh;margin-top:.35vh}
+.board .dr{display:flex;align-items:center;gap:.7em;font-size:2.4vh;margin-top:.25vh}
 .board .dl{width:5em;color:#9aa3b8;font-size:.9em;flex:none}
 .board .ar{display:inline-flex;align-items:center;gap:.3em;min-width:4.4em}
 .board .ar small{color:#9aa3b8}
@@ -472,8 +472,9 @@ const BOARD=[
   {name:'34 St–Penn Station',sub:'7 Av',stop:'128',routes:['1','2','3']},
   {name:'34 St–Herald Sq',sub:'',stop:'D17|R17',routes:['D','N','R']},
   {name:'28 St',sub:'7 Av',stop:'129',routes:['1']},
-  {name:'28 St',sub:'Broadway',stop:'R18',routes:['N','R']}];
-const MARKS=[['Penn Station',['A28','128'],-2.4,-.07,'r'],['Herald Sq',['R17'],2,-.02,'l'],['28 St',['129','R18'],2,.05,'l']];
+  {name:'28 St',sub:'Broadway',stop:'R18',routes:['N','R']},
+  {name:'23 St',sub:'8 Av',stop:'A30',routes:['A','C','E']}];
+const MARKS=[['Penn Station',['A28','128'],-2.4,-.07,'r'],['Herald Sq',['R17'],2,-.02,'l'],['28 St',['129','R18'],2,.05,'l'],['23 St',['A30'],-2.4,0,'r']];
 const AVE=(()=>{const v5=-0.112-1840/5280,f=[5840,5040,4240,3440,2640,1840,920,0,-420,-820,-1225,-1845,-2495,-3145,-3795];return f.map(x=>v5+x/5280)})();
 const MAJOR=new Set([14,23,34,42,57,59,72,79,86,96,110,116,125,135,145,155,165,181]);
 const GLYPH={A:'010101111101101',C:'011100100100011',E:'111100110100111',D:'110101101101110',N:'101111111101101',R:'110101110101101',1:'010110010010111',2:'111001111100111',3:'111001111001111'};
