@@ -61,7 +61,7 @@ body.nycmode #bPost{display:none}
 .board .no{color:#6f7891;font-size:.9em}
 .board footer{margin-top:auto;font-size:1.9vh;color:#7f89a3}
 .marq{position:absolute;transform:translate(0,-50%);background:rgba(10,8,6,.88);border:1px solid rgba(255,190,110,.35);color:#ffc27a;font-size:2.4vh;line-height:1.25;padding:.35em .7em;border-radius:.4em;text-shadow:0 0 .5em rgba(255,150,50,.55);white-space:nowrap;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
-.marq.up{transform:translate(0,-100%)}
+.marq.west{transform:translate(-100%,-100%);text-align:right;white-space:normal;max-width:23vw}
 .marq small{font-size:.78em;color:#d9a878}
 .marq.live{color:#fff;border-color:rgba(255,90,80,.6)}
 .marq.live i{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#ff4d4d;margin-right:.45em;vertical-align:.08em;animation:blink 1.2s infinite}
@@ -586,8 +586,8 @@ function overlay(){
   if(PMI>40)for(const[n,ids,dx,dy,al]of MARKS){const ss=ids.map(i=>D.stations[i]).filter(Boolean);if(!ss.length)continue;
     const u=ss.reduce((a,s)=>a+s[0],0)/ss.length,v=ss.reduce((a,s)=>a+s[1],0)/ss.length,[x,y]=pos(u,v);
     const s=document.createElement('span');s.className='lbl stn '+al;s.textContent=n;s.style.left=(x+dx)+'%';s.style.top=(y+dy*100*PPM/NH)+'%';R.append(s)}
-  {const[x,y]=pos(0,0),r=msgR();el.marq=document.createElement('div');el.marq.className='marq '+(PMI>40?'up':'l');
-    if(PMI>40){el.marq.style.left=(x+1)+'%';el.marq.style.top=(y-(r+4)/NH*100)+'%'}else{el.marq.style.left=(x+(r+4)/W*100)+'%';el.marq.style.top=y+'%'}
+  {const[x,y]=pos(0,0),r=msgR();el.marq=document.createElement('div');el.marq.className='marq west';
+    el.marq.style.left=(x-(r+4*SC)/W*100)+'%';el.marq.style.top=(y-(r+12*SC)/NH*100)+'%';
     R.append(el.marq)}
   el.board=document.createElement('section');el.board.className='board';R.append(el.board);
   const nn=document.createElement('div');nn.className='north';nn.innerHTML='▲<br>N';R.append(nn);
