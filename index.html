@@ -94,7 +94,21 @@ body.nycmode #c{pointer-events:none;image-rendering:auto}
 #nyc.moving .lbl,#nyc.moving .marq{visibility:hidden}
 #nyc .zb{position:absolute;right:1.6vw;bottom:6vh;display:flex;flex-direction:column;gap:1.2vh;pointer-events:auto}
 #nyc .zb button{width:7.5vh;height:7.5vh;min-height:0;padding:0;font-size:3.8vh;line-height:1;border-radius:50%;background:rgba(6,9,22,.78)}
-#nyc .north{position:absolute;right:2.4vw;top:2.4vh;font-size:2.2vh;line-height:1;text-align:center;color:rgba(235,240,250,.75);transform:rotate(-29deg);text-shadow:0 1px 3px #000}
+#nyc .north{position:absolute;right:2.9vw;bottom:34vh;font-size:2.2vh;line-height:1;text-align:center;color:rgba(235,240,250,.75);transform:rotate(-29deg);text-shadow:0 1px 3px #000}
+.wc{position:absolute;top:2vh;right:1.4vw;width:30vw;border-radius:2.2vh;padding:1.8vh 1.4vw 1.2vh;color:#fff;pointer-events:auto;overflow:hidden;
+  font-family:"Helvetica Neue",Helvetica,Roboto,Arial,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.wc .wtop{display:flex;justify-content:space-between;align-items:flex-start}
+.wc .wcity{font-size:2.6vh;font-weight:500;letter-spacing:.01em}
+.wc .wtemp{font-size:10.5vh;font-weight:200;line-height:.95;letter-spacing:-.03em;margin-top:.3vh}
+.wc .wbig{width:13vh;height:13vh;margin:-1.5vh -.6vw -1vh 0}
+.wc .wcond{font-size:2.5vh;font-weight:500}
+.wc .whl{font-size:2.3vh;opacity:.85;margin-top:.2vh}
+.wc .wsum{font-size:2vh;line-height:1.35;margin-top:1.2vh;padding-top:1vh;border-top:1px solid rgba(255,255,255,.22);opacity:.95}
+.wc .whr{display:flex;gap:.2vw;margin-top:1vh;padding-top:.6vh;border-top:1px solid rgba(255,255,255,.22);overflow-x:auto;scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.wc .whr::-webkit-scrollbar{display:none}
+.wc .hi{flex:none;width:4.6vw;display:flex;flex-direction:column;align-items:center;gap:.1vh;font-size:2.1vh}
+.wc .hi b{font-weight:600;font-size:1.9vh;white-space:nowrap}.wc .hi img{width:6vh;height:6vh}.wc .hi .pp{font-size:1.6vh;color:#8fd0ff;font-weight:600;min-height:1.9vh}.wc .hi .tt{font-weight:500}
+.wc .hi.sun{width:5.4vw}
 .board .wx2{font-size:2.2vh;color:#9aa3b8;margin-top:-.4vh}
 </style>
 </head>
@@ -203,9 +217,12 @@ const toMin=s=>{const m=/T(\d\d):(\d\d)/.exec(s||'');return m?+m[1]*60+ +m[2]:nu
 async function getWx(){
   if(S.lat==null)return;
   try{
-    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
-    const j=await r.json();
-    WX={code:j.current.weather_code,cloud:j.current.cloud_cover/100,wind:j.current.wind_speed_10m,temp:j.current.temperature_2m,rise:toMin(j.daily.sunrise[0])??420,set:toMin(j.daily.sunset[0])??1050,hi:j.daily.temperature_2m_max?.[0],lo:j.daily.temperature_2m_min?.[0],ok:true};
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,apparent_temperature,weather_code,cloud_cover,wind_speed_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2&forecast_hours=14`);
+    const j=await r.json(),h=j.hourly||{},dl=j.daily;
+    WX={code:j.current.weather_code,cloud:j.current.cloud_cover/100,wind:j.current.wind_speed_10m,temp:j.current.temperature_2m,feels:j.current.apparent_temperature,isDay:!!j.current.is_day,
+      rise:toMin(dl.sunrise[0])??420,set:toMin(dl.sunset[0])??1050,hi:dl.temperature_2m_max?.[0],lo:dl.temperature_2m_min?.[0],pop:dl.precipitation_probability_max?.[0],
+      hourly:(h.time||[]).map((t,i)=>({t:new Date(t),temp:h.temperature_2m[i],code:h.weather_code[i],pop:h.precipitation_probability?.[i]??0,day:!!h.is_day?.[i]})),
+      suns:[...(dl.sunrise||[]).map(t=>({t:new Date(t),k:'sunrise'})),...(dl.sunset||[]).map(t=>({t:new Date(t),k:'sunset'}))],at:Date.now(),ok:true};
   }catch(e){}
 }
 const CODES={0:['clear'],1:['clear'],2:['cloudy'],3:['cloudy'],45:['fog'],48:['fog'],51:['rain',.25],53:['rain',.35],55:['rain',.45],56:['rain',.3],57:['rain',.5],61:['rain',.45],63:['rain',.7],65:['rain',1],66:['rain',.5],67:['rain',.8],71:['snow',.35],73:['snow',.65],75:['snow',1],77:['snow',.3],80:['rain',.5],81:['rain',.75],82:['rain',1],85:['snow',.6],86:['snow',1],95:['storm',.9],96:['storm',1],99:['storm',1]};
@@ -599,6 +616,7 @@ function overlay(){
   if(!el.root){el.root=document.createElement('div');el.root.id='nyc';document.body.insertBefore(el.root,$('hint'))}
   const R=el.root;R.textContent='';
   el.board=mk('board');el.bmain=mk('bmain');el.bfoot=document.createElement('footer');el.board.append(el.bmain,el.bfoot);R.append(el.board);
+  el.wc=mk('wc');R.append(el.wc);cardKey='';
   R.append(mk('north','▲<br>N'));
   const zb=mk('zb');
   for(const[txt,lab,fn]of[['+','Zoom in',()=>map&&map.zoomIn({duration:280})],['−','Zoom out',()=>map&&map.zoomOut({duration:280})],['⊙','Back to MSG',()=>goHome()]]){
@@ -616,8 +634,8 @@ function hud(force){
   const h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0'),tm=S.h24?String(h).padStart(2,'0')+':'+m:((h%12)||12)+':'+m,ap=S.h24?'':(h<12?' am':' pm');
   const age=fetched?Math.round((Date.now()-fetched)/1000):null,live=fetched&&age<120&&!fetchErr?`Live · updated ${age}s ago`:fetched?`Train times may be late (updated ${age}s ago)`:'Loading train times…';
   const nowS=Date.now()/1000;
-  let h2=`<header><span class="tm">${tm}<small>${ap}</small></span><span class="wxs">${wxText()}</span></header>`;
-  h2+=`<div class="wx2">${d.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}${WX.ok?`${WX.hi!=null?` · High ${deg(WX.hi)} · Low ${deg(WX.lo)}`:''} · Sunset ${fmtMin(WX.set)}`:''}</div>`;
+  let h2=`<header><span class="tm">${tm}<small>${ap}</small></span></header>`;
+  h2+=`<div class="wx2">${d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>`;
   for(const B of BOARD){
     h2+=`<div class="st"><div class="sn">${B.name}${B.sub?`<small> ${B.sub}</small>`:''}<span>${B.routes.map(bl).join('')}</span></div>`;
     for(const[dir,lab]of[['N','Uptown'],['S','Downtown']]){
@@ -627,8 +645,54 @@ function hud(force){
     h2+='</div>'}
   if(h2!==lastMain){lastMain=h2;el.bmain.innerHTML=h2}
   if(live!==lastFoot&&!el.bfoot.dataset.err){lastFoot=live;el.bfoot.textContent=live}
+  wcard();
   if(el.marq){const q=evText();if(el.marq.dataset.t!==q.html){el.marq.dataset.t=q.html;el.marq.innerHTML=q.html;el.marq.classList.toggle('live',q.live)}}
   if(msg.el){const lv=!!(EV.cur&&EV.cur.state==='in');msg.el.classList.toggle('live',lv);if(lv){msg.el.style.setProperty('--c1',EV.cur.c1);msg.el.style.setProperty('--c2',EV.cur.c2)}}
+}
+
+/* ---------- weather card, in the style of a phone weather app ---------- */
+const ICON='https://cdn.jsdelivr.net/gh/basmilius/weather-icons@v2.0.0/production/fill/all/';
+function wIcon(c,day){const d=day?'day':'night';if(c===0)return'clear-'+d;if(c<=2)return'partly-cloudy-'+d;if(c===3)return'overcast-'+d;if(c===45||c===48)return'fog-'+d;
+  if(c>=51&&c<=57)return'drizzle';if(c===66||c===67)return'sleet';if(c>=61&&c<=65)return'rain';if((c>=71&&c<=77)||c===85||c===86)return'snow';
+  if(c>=80&&c<=82)return'partly-cloudy-'+d+'-rain';if(c>=95)return'thunderstorms-'+d+'-rain';return'cloudy'}
+const COND={0:'Clear',1:'Mostly Clear',2:'Partly Cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Light Drizzle',53:'Drizzle',55:'Heavy Drizzle',56:'Freezing Drizzle',57:'Freezing Drizzle',
+  61:'Light Rain',63:'Rain',65:'Heavy Rain',66:'Freezing Rain',67:'Freezing Rain',71:'Light Snow',73:'Snow',75:'Heavy Snow',77:'Snow Grains',80:'Showers',81:'Showers',82:'Heavy Showers',
+  85:'Snow Showers',86:'Snow Showers',95:'Thunderstorms',96:'Thunderstorms',99:'Thunderstorms'};
+const cond=c=>COND[c]||'Cloudy',wet=c=>c>=51&&c!==45&&c!==48;
+function sky(c,day){const g=(a,b)=>`linear-gradient(180deg,${a},${b})`;
+  if(c>=95)return g('rgba(37,41,53,.9)','rgba(65,71,90,.9)');
+  if((c>=71&&c<=77)||c===85||c===86)return day?g('rgba(125,141,163,.88)','rgba(170,182,198,.88)'):g('rgba(46,56,74,.9)','rgba(78,90,110,.9)');
+  if(c>=51)return day?g('rgba(51,66,86,.88)','rgba(86,102,124,.88)'):g('rgba(24,32,46,.9)','rgba(44,54,72,.9)');
+  if(c===45||c===48)return day?g('rgba(107,115,128,.88)','rgba(154,161,171,.88)'):g('rgba(36,40,50,.9)','rgba(60,66,78,.9)');
+  if(c===3)return day?g('rgba(93,111,134,.88)','rgba(139,155,176,.88)'):g('rgba(27,34,48,.9)','rgba(52,61,77,.9)');
+  return day?g('rgba(47,127,216,.88)','rgba(105,169,236,.88)'):g('rgba(11,22,51,.9)','rgba(34,50,94,.9)')}
+const hl=t=>S.h24?String(t.getHours()).padStart(2,'0'):((t.getHours()%12)||12)+(t.getHours()<12?'AM':'PM');
+const hml=t=>S.h24?String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'):((t.getHours()%12)||12)+':'+String(t.getMinutes()).padStart(2,'0')+(t.getHours()<12?'AM':'PM');
+let cardKey='';
+function wcard(){
+  if(!el.wc)return;
+  if(!WX.ok||!WX.hourly){const k='none'+(S.lat==null);if(k===cardKey)return;cardKey=k;el.wc.style.background=sky(2,true);
+    el.wc.innerHTML=`<div class="wcity">Weather</div><div class="wsum">${S.lat==null?'Set your city in Settings to see the forecast.':'Loading the forecast…'}</div>`;return}
+  const d=now(),key=WX.at+'|'+d.getHours()+'|'+S.h24+'|'+(S.city||'');if(key===cardKey)return;cardKey=key;
+  const c=WX.code,day=WX.isDay,list=WX.hourly.filter(h=>h.t.getTime()+3600e3>Date.now()).slice(0,13);
+  const city=(S.city||'').split(',')[0]||'Weather',spd=isUS()?Math.round(WX.wind*.621)+' mph':Math.round(WX.wind)+' km/h';
+  /* one-line summary */
+  let sum;const w=list.findIndex(h=>wet(h.code)&&h.pop>=40),w2=w<0?list.findIndex(h=>wet(h.code)):w;
+  if(wet(c))sum=`${cond(c)} right now.`;
+  else if(w2>0)sum=`${cond(list[w2].code)} expected around ${hl(list[w2].t)}.`;
+  else sum=`${cond(c)} conditions expected through ${hl(list[Math.min(6,list.length-1)].t)}.`;
+  sum+=` Feels like ${deg(WX.feels??WX.temp)}. Wind ${spd}.`;
+  /* hourly strip with sunrise and sunset slotted in */
+  let items='';
+  list.forEach((h,i)=>{
+    const pop=h.pop>=20?Math.round(h.pop/10)*10+'%':'';
+    items+=`<div class="hi"><b>${i===0?'Now':hl(h.t)}</b><span class="pp">${pop}</span><img src="${ICON}${wIcon(i===0?c:h.code,i===0?day:h.day)}.svg" alt=""><span class="tt">${deg(i===0?WX.temp:h.temp)}</span></div>`;
+    for(const sn of WX.suns)if(sn.t>=h.t&&sn.t<new Date(h.t.getTime()+3600e3)&&sn.t>Date.now()&&i<list.length-1)
+      items+=`<div class="hi sun"><b>${hml(sn.t)}</b><span class="pp"></span><img src="${ICON}${sn.k}.svg" alt=""><span class="tt">${sn.k==='sunrise'?'Sunrise':'Sunset'}</span></div>`});
+  el.wc.style.background=sky(c,day);
+  el.wc.innerHTML=`<div class="wtop"><div><div class="wcity">${city.replace(/[<>&]/g,'')}</div><div class="wtemp">${deg(WX.temp)}</div></div><img class="wbig" src="${ICON}${wIcon(c,day)}.svg" alt=""></div>
+    <div class="wcond">${cond(c)}</div><div class="whl">H:${deg(WX.hi)}  L:${deg(WX.lo)}${WX.pop>=20?`  ·  ${WX.pop}% chance of rain today`:''}</div>
+    <div class="wsum">${sum}</div><div class="whr">${items}</div>`;
 }
 
 /* ---------- MTA live feeds (GTFS-realtime protobuf, decoded by hand) ---------- */
