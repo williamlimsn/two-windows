@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Windows</title>
+<meta name="claude:search" content="An ambient pixel-art scene split across two screens: a lighthouse on a rocky island and a harbour town across the sea. The sky follows the real time of day, sunset and weather, and a little post boat carries letters between the two screens twice a day. Tap to read the letters or open settings. Also called a living desk display, digital diorama or ambient clock.">
+<meta name="theme-color" content="#02030a">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#02030a;overflow:hidden;font:16px/1.5 'Pixelify Sans',system-ui,sans-serif;color:#eef1f7;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#bar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,20px);display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+#bar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid rgba(255,255,255,.25);background:rgba(8,12,30,.8);color:#eef1f7;cursor:pointer;white-space:nowrap}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffd27a;outline-offset:2px}
+#bPost.new::after{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ffd27a;margin-left:8px;vertical-align:middle}
+.ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(2,4,14,.55);padding:12px}
+.ov[hidden]{display:none}
+#let article{background:#f4ecd8;color:#203b5c;max-width:580px;width:100%;max-height:92vh;overflow:auto;padding:18px 26px;border-radius:3px;box-shadow:0 18px 50px rgba(0,0,0,.55);font:23px/1.25 'Caveat',cursive;transform:rotate(-.6deg)}
+#let header{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font:14px/1.4 'Pixelify Sans',sans-serif;color:#6b5a3e;margin-bottom:8px}
+#let p{margin:0 0 .45em}
+#let button{background:#203b5c;border:0;color:#f4ecd8;margin-top:6px}
+#set form{background:rgba(10,14,34,.96);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:18px 20px;max-width:460px;width:100%;max-height:92vh;overflow:auto;display:grid;gap:12px}
+h2{margin:0;font-size:22px;font-weight:600}
+label{display:grid;gap:4px;font-size:14px;color:#c9d0de}
+select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#141a36;color:#eef1f7;padding:0 10px}
+.row{display:flex;gap:8px}.row input{flex:1}
+.chk{display:flex;align-items:center;gap:10px}.chk input{width:22px;min-height:22px;margin:0}
+.small,#fMsg{font-size:13px;line-height:1.45;color:#9aa3b8;margin:0}
+#hint{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-size:14px;color:rgba(238,241,247,.9);background:rgba(8,12,30,.6);padding:6px 14px;border-radius:16px;animation:fade 8s forwards;pointer-events:none;white-space:nowrap}
+@keyframes fade{0%,75%{opacity:1}100%{opacity:0}}
+@media(max-height:420px){#let article{font-size:20px;padding:14px 22px}}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}#hint{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A pixel-art window onto the sea"></canvas>
+<div id="hint">Tap for the post, settings and full screen</div>
+<nav id="bar">
+  <button id="bPost">Read the post</button>
+  <button id="bSet">Settings</button>
+  <button id="bFull">Full screen</button>
+</nav>
+<div id="let" class="ov" hidden>
+  <article>
+    <header><span id="lFrom"></span><span id="lDate"></span></header>
+    <div id="lBody"></div>
+    <button id="lClose">Fold it up</button>
+  </article>
+</div>
+<div id="set" class="ov" hidden>
+  <form id="fForm">
+    <h2>Two Windows</h2>
+    <label>This screen shows
+      <select id="fView">
+        <option value="lighthouse">The lighthouse (phone, on the right)</option>
+        <option value="harbour">The harbour (tablet, on the left)</option>
+      </select>
+    </label>
+    <label>Your city, for real weather and sunset
+      <span class="row"><input id="fCity" autocomplete="off" placeholder="e.g. Seattle"><button type="button" id="fFind">Find</button></span>
+    </label>
+    <p id="fMsg"></p>
+    <label>Weather
+      <select id="fWx">
+        <option value="auto">Live, from your city</option>
+        <option value="clear">Always clear</option>
+        <option value="cloudy">Cloudy</option>
+        <option value="rain">Rain</option>
+        <option value="snow">Snow</option>
+        <option value="storm">Thunderstorm</option>
+        <option value="fog">Fog</option>
+      </select>
+    </label>
+    <label>Time
+      <select id="fTime">
+        <option value="real">Real time</option>
+        <option value="demo">Fast preview: a whole day in 24 minutes</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="fClock"> Show the clock</label>
+    <label class="chk"><input type="checkbox" id="f24"> 24-hour clock</label>
+    <div class="row"><button type="submit">Done</button></div>
+    <p class="small">Stand the tablet (harbour) on the left and the phone (lighthouse) on the right, both sideways. The post boat leaves the harbour at 9:00 and sails back at 17:00, crossing from one screen to the other.</p>
+  </form>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),g=cv.getContext('2d');
+const H=160,HZ=96,D=14,DEP_H=540,DEP_L=1020,LHX=.72,DOCKX=.3,PIERX=-.17;
+const KEY='two-windows',RKEY='two-windows-read';
+
+/* ---------- settings ---------- */
+let S={view:'lighthouse',city:'',lat:null,lon:null,wx:'auto',time:'real',clock:true,h24:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const Q=new URLSearchParams(location.search);
+if(Q.get('view'))S.view=Q.get('view')==='harbour'?'harbour':'lighthouse';
+if(location.hash==='#harbour'||location.hash==='#lighthouse')S.view=location.hash.slice(1);
+if(Q.get('lat')&&Q.get('lon')){S.lat=+Q.get('lat');S.lon=+Q.get('lon')}
+if(Q.get('demo')==='1')S.time='demo';
+if(Q.get('wx'))S.wx=Q.get('wx');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let READ={};try{READ=JSON.parse(localStorage.getItem(RKEY)||'{}')}catch(e){}
+
+/* ---------- helpers ---------- */
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const fr=x=>x-Math.floor(x);
+const hs=n=>fr(Math.sin(n*127.1+311.7)*43758.5453);
+const SC=new Map();
+const shade=(h,k)=>{k=Math.round(cl(k)*20)/20;const id=h+k;if(!SC.has(id))SC.set(id,css(mix(hx(h),[10,16,44],k)));return SC.get(id)};
+const K=a=>a.map(r=>[r[0],...r.slice(1).map(hx)]);
+const SKY=K([[-1,'#02030a','#070b1c'],[-.3,'#03061a','#0c1330'],[-.12,'#121842','#3a2a5c'],[-.03,'#262c66','#b9506b'],[.03,'#3a4c92','#f08a4b'],[.12,'#4c7cc2','#f5c27c'],[.3,'#3e84d4','#acd4f0'],[1,'#2e76cf','#a3d2f2']]);
+const CLD=K([[-1,'#283050','#161c34'],[-.15,'#3a3f66','#22284a'],[-.02,'#f0a88c','#7a5a88'],[.1,'#ffe2c4','#c39aa8'],[.3,'#ffffff','#c8d2e6'],[1,'#ffffff','#c8d2e6']]);
+function key(T,e){if(e<=T[0][0])return T[0].slice(1);for(let i=1;i<T.length;i++)if(e<=T[i][0]){const t=(e-T[i-1][0])/(T[i][0]-T[i-1][0]);return T[i].slice(1).map((c,j)=>mix(T[i-1][j+1],c,t))}return T[T.length-1].slice(1)}
+const grey=c=>{const l=c[0]*.3+c[1]*.59+c[2]*.11;return[l,l,l*1.06]};
+
+/* ---------- time ---------- */
+let OFF=0;
+if(/^\d\d?:\d\d$/.test(Q.get('at')||'')){const[h,m]=Q.get('at').split(':').map(Number);const n=new Date();OFF=new Date(n.getFullYear(),n.getMonth(),n.getDate(),h,m)-n}
+function now(){const d=new Date(Date.now()+OFF);if(S.time!=='demo')return d;const m=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();return new Date(m+(Date.now()*60)%864e5)}
+const mins=d=>d.getHours()*60+d.getMinutes()+d.getSeconds()/60+d.getMilliseconds()/6e4;
+const dayNum=d=>Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(2026,0,1))/864e5);
+const moonPh=d=>fr((d.getTime()-Date.UTC(2000,0,6,18,14))/864e5/29.530588);
+const fmtMin=m=>{const h=Math.floor(m/60),mm=String(Math.round(m%60)).padStart(2,'0');return S.h24?`${h}:${mm}`:`${(h%12)||12}:${mm} ${h<12?'am':'pm'}`};
+
+/* ---------- weather (Open-Meteo, free, no key) ---------- */
+let WX={code:null,cloud:.25,wind:10,temp:14,rise:420,set:1050,ok:false};
+const toMin=s=>{const m=/T(\d\d):(\d\d)/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
+async function getWx(){
+  if(S.lat==null)return;
+  try{
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m&daily=sunrise,sunset&timezone=auto&forecast_days=1`);
+    const j=await r.json();
+    WX={code:j.current.weather_code,cloud:j.current.cloud_cover/100,wind:j.current.wind_speed_10m,temp:j.current.temperature_2m,rise:toMin(j.daily.sunrise[0])??420,set:toMin(j.daily.sunset[0])??1050,ok:true};
+  }catch(e){}
+}
+const CODES={0:['clear'],1:['clear'],2:['cloudy'],3:['cloudy'],45:['fog'],48:['fog'],51:['rain',.25],53:['rain',.35],55:['rain',.45],56:['rain',.3],57:['rain',.5],61:['rain',.45],63:['rain',.7],65:['rain',1],66:['rain',.5],67:['rain',.8],71:['snow',.35],73:['snow',.65],75:['snow',1],77:['snow',.3],80:['rain',.5],81:['rain',.75],82:['rain',1],85:['snow',.6],86:['snow',1],95:['storm',.9],96:['storm',1],99:['storm',1]};
+const LABEL={clear:'clear',cloudy:'cloudy',rain:'rain',snow:'snow',storm:'thunderstorms',fog:'fog'};
+function weather(){
+  let kind,amt=0,cloud,wind=WX.wind,temp=WX.temp;
+  if(S.wx!=='auto'){kind=S.wx;amt=.75;cloud={clear:.08,cloudy:.85,rain:.95,snow:.9,storm:1,fog:.6}[kind]??.3;wind={storm:35,rain:18}[kind]||10;if(kind==='snow')temp=-2}
+  else if(WX.code==null){kind='clear';cloud=.3}
+  else{[kind,amt=0]=CODES[WX.code]||['cloudy'];cloud=WX.cloud}
+  return{kind,cloud,wind,temp,rain:(kind==='rain'||kind==='storm')?amt:0,snow:kind==='snow'?amt:0,fog:kind==='fog'?1:0,storm:kind==='storm'};
+}
+function sunAt(t){const r=WX.rise,s=WX.set;if(t>=r&&t<=s){const p=(t-r)/(s-r);return{e:Math.sin(Math.PI*p),p,day:true}}const n=1440-(s-r),q=((t-s+1440)%1440)/n;return{e:-Math.sin(Math.PI*q),p:q,day:false}}
+
+/* ---------- world layout ---------- */
+let W,X0,img,u32,land,lc,tl,tlc,WINS=[],CHIM=[],LAMPS=[],FOAM=[0,0,0],COT={x:0,y:0},LT={},HB={};
+const px=X=>(X-X0)*H;
+const P=(c,x,y,w=1,h=1)=>{lc.fillStyle=c;lc.fillRect(x,y,w,h)};
+const STARS=Array.from({length:240},(_,i)=>({X:-3+hs(i+1)*6,y:2+hs(i+500)*(HZ-14),b:hs(i+900),i}));
+const CLOUDS=Array.from({length:40},(_,i)=>{const w=22+hs(i*9.7+1)*42,n=3+Math.floor(w/11);return{X:-3+hs(i*5.3+2)*6,y:Math.round(10+hs(i*2.1+3)*46),sp:.7+hs(i*4.4+4)*.6,p:Array.from({length:n},(_,j)=>({dx:Math.round((j/(n-1)-.5)*w*.8+(hs(i*13+j)-.5)*4),dy:-Math.round(hs(i*7+j*3)*5),r:4+Math.round(hs(i*3+j*5)*5)}))}});
+
+function disc(c,x,y,r,maxY){for(let dy=-r;dy<=r;dy++){const yy=y+dy;if(yy>maxY)break;const hw=Math.round(Math.sqrt(r*r-dy*dy));c.fillRect(x-hw,yy,hw*2+1,1)}}
+
+function resize(){
+  W=Math.max(140,Math.round(H*innerWidth/innerHeight));
+  cv.width=W;cv.height=H;
+  X0=S.view==='harbour'?-W/H:0;
+  img=g.createImageData(W,H);u32=new Uint32Array(img.data.buffer);
+  land=document.createElement('canvas');land.width=W+16;land.height=H;lc=land.getContext('2d');
+  tl=document.createElement('canvas');tl.width=W+16;tl.height=H;tlc=tl.getContext('2d');
+  lc.translate(8,0);WINS=[];CHIM=[];LAMPS=[];
+  (S.view==='harbour'?buildHarbour:buildLight)();
+}
+
+function buildLight(){
+  const cx=Math.round(px(LHX)),base=HZ+13;
+  const top=x=>{const d=(x-cx+2)/44;if(Math.abs(d)>=1)return null;return Math.round(base-17*Math.pow(1-d*d,.8)-hs(x-cx)*2.5)};
+  for(let x=-8;x<W+8;x++){const X=x/H+X0;if(X<LHX+.4)continue;const h=Math.round(3+2.5*Math.sin(X*7)+1.5*Math.sin(X*23)+(X-LHX-.4)*4);if(h>0)P('#6b7d99',x,HZ-h,1,h)}
+  const rock=['#6a717c','#5a606b','#4b515b','#3d424b','#32363e'];
+  let f0=1e9,f1=-1e9;
+  for(let x=cx-46;x<=cx+46;x++){const t=top(x);if(t==null)continue;f0=Math.min(f0,x);f1=Math.max(f1,x);
+    for(let y=t;y<=base;y++){const dp=y-t,n=hs(x*31+y*17);let c;
+      if(dp<2&&Math.abs(x-cx)<30)c=n<.5?'#6f8c58':'#5f7d4b';
+      else c=rock[Math.min(4,Math.floor(dp/4+n*1.6)+(x>cx+14?1:0))];
+      if(n>.94)c='#7c838e';P(c,x,y)}}
+  FOAM=[f0,f1,base+1];
+  const c0=cx-30,c1=c0+18;let cb=1e9;for(let x=c0;x<c1;x++)cb=Math.min(cb,top(x)+2);const wt=cb-9;
+  for(let x=c0;x<c1;x++){P(x>=c1-3?'#bab3a4':'#e2dbc9',x,wt,1,9);const t=top(x);if(t>cb)P('#4b505a',x,cb,1,t-cb+1)}
+  P('#6b5b52',c1-6,wt-9,2,4);CHIM=[[c1-5,wt-10]];
+  for(let r=0;r<6;r++)P(r===5?'#2f3446':'#434a62',c0-1+(5-r),wt-6+r,20-2*(5-r),1);
+  P('#4f7fae',c0+3,cb-5,3,5);P('#e7c46a',c0+5,cb-3);
+  COT={x:c1-8,y:wt+2};P('#2d3a4f',COT.x,COT.y,3,3);
+  const tx=cx+6,yb=93,yt=37;
+  for(let y=yt;y<=yb;y++){const k=(yb-y)/(yb-yt),hf=Math.round(6-2*k),red=Math.floor((yb-y)/9)%2===0;
+    for(let x=tx-hf;x<tx+hf;x++){let c=red?'#c23b3b':'#ece7dc';if(x>=tx+hf-3)c=red?'#952a2d':'#bdb8ae';else if(x===tx-hf)c=red?'#d65a55':'#fbf8f0';P(c,x,y)}}
+  P('#2a3142',tx-1,58,2,3);P('#2a3142',tx-1,76,2,3);
+  P('#2b2f38',tx-4,yt-9,8,8);P('#2b2f38',tx-7,yt-1,14,2);
+  for(let r=0;r<5;r++)P(r===4?'#7d2024':'#a52a2f',tx-1-r,yt-14+r,2+2*r,1);
+  P('#2b2f38',tx,yt-16,1,2);
+  P('#2b2f38',tx-7,yt-4,14,1);for(let x=tx-7;x<tx+7;x+=3)P('#2b2f38',x,yt-3,1,2);
+  const de=Math.round(px(DOCKX))+6,ds=f0+6;
+  P('#7a5636',de,HZ+8,ds-de,1);P('#5a3e27',de,HZ+9,ds-de,1);for(let x=de;x<ds;x+=5)P('#4a3322',x,HZ+10,1,4);
+  LT={tx,yt,c0,cb,de};
+}
+
+function buildHarbour(){
+  let s=11;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+  const he=Math.round(px(-.42));
+  const ht=x=>Math.round(HZ+12-46*Math.pow(1-cl((x+8)/(he+8)),1.15)+hs(x*.37)*2+Math.sin(x/9)*1.5);
+  for(let x=-8;x<he+6;x++){const t=Math.min(ht(x),HZ+12);for(let y=t;y<=HZ+14;y++){const n=hs(x*13+y*7);P(y>HZ+10?(n<.5?'#4c4f57':'#5b5f68'):(n<.15?'#4a6440':n<.6?'#57744a':'#5f7f50'),x,y)}}
+  const WL=['#e9d8b4','#c96f4a','#7fa3bb','#e4b85a','#f1ede4','#a65f6c','#d9c7a3'],RF=['#7b3b2e','#3f4a5c','#5a3d2b','#8c4a32'];
+  const HS=[];
+  for(let k=0;k<3;k++){let x=-6+k*6;while(x<he-26+k*4){const w=9+Math.floor(R()*7),h=8+Math.floor(R()*6),b=Math.min(ht(x+(w>>1))+5+k*9,HZ+11);HS.push({x,w,h,b,k,wall:WL[Math.floor(R()*WL.length)],roof:RF[Math.floor(R()*RF.length)]});x+=w+2+Math.floor(R()*5)}}
+  const ch=HS.find(o=>o.k===0&&o.x>he*.3);if(ch)ch.church=true;
+  HS.push({x:he-24,w:15,h:11,b:HZ+11,k:3,wall:'#f1ede4',roof:'#7b3b2e',bak:true});
+  for(const o of HS){
+    const t=o.b-o.h;let x0=o.x,w=o.w;
+    if(o.church){P('#d8d2c4',o.x,t-14,6,o.h+14);P('#b3ad9f',o.x+4,t-14,2,o.h+14);
+      for(let r=0;r<8;r++){const q=Math.floor(r/2.5);P('#3f4a5c',o.x+3-q,t-22+r,1+2*q,1)}
+      P('#f3efe4',o.x+2,t-11,2,2);P('#2b2f38',o.x+2,t-11);WINS.push({x:o.x+2,y:t-5,w:2,h:3,c:1,tone:0});
+      x0=o.x+6;w=Math.max(o.w,12)}
+    P(o.wall,x0,t,w,o.h);P(css(mix(hx(o.wall),[0,0,0],.22)),x0+w-2,t,2,o.h);
+    const rh=w>12?4:3;for(let r=0;r<rh;r++){const ins=rh-1-r;P(r===rh-1?css(mix(hx(o.roof),[0,0,0],.3)):o.roof,x0-1+ins,t-rh+r,w+2-2*ins,1)}
+    if(!o.bak&&!o.church&&R()<.5){P('#6b5b52',x0+w-4,t-rh-2,2,3);CHIM.push([x0+w-3,t-rh-3])}
+    for(let y=t+2;y<o.b-3;y+=4)for(let x=x0+2;x<x0+w-3;x+=4){P('#2d3a4f',x,y,2,2);
+      if(o.bak){P('#4f7fae',x-1,y,1,2);P('#4f7fae',x+2,y,1,2)}
+      WINS.push({x,y,w:2,h:2,c:o.church?1:o.bak?2:0,r1:R(),r2:R(),r3:R(),tone:Math.floor(R()*3)})}
+    if(o.bak){for(let i=0;i<w;i++){P(i%2?'#f1ede4':'#c23b3b',x0+i,o.b-6,1,1);P(i%2?'#cfcabd':'#952a2d',x0+i,o.b-5,1,1)}P('#3a2c22',x0+w-6,o.b-4,3,4);CHIM.push([x0+3,t-rh-3]);P('#6b5b52',x0+2,t-rh-2,2,3)}
+    else if(o.k>=2)P('#3a2c22',x0+w-5,o.b-4,2,4);
+  }
+  P('#6b6f78',-8,HZ+11,he+12,4);for(let x=-8;x<he+4;x+=4)P('#5b5f68',x+((x>>2)%2?2:0),HZ+13,1,1);
+  const pe=Math.round(px(PIERX))-9;
+  P('#7a5636',he-2,HZ+8,pe-he+2,1);P('#5a3e27',he-2,HZ+9,pe-he+2,1);for(let x=he;x<=pe;x+=5)P('#4a3322',x,HZ+10,1,5);
+  for(const lx of[he+4,pe-2]){P('#2b2f38',lx,HZ+1,1,7);P('#2b2f38',lx-1,HZ,3,1);LAMPS.push([lx,HZ-1])}
+  FOAM=[-8,he+4,HZ+15];HB={pe};
+}
+
+/* ---------- schedules ---------- */
+function winLit(o,t){
+  if(o.c===2)return(t>=300&&t<560)||(t>=WX.set-30&&t<1290);
+  if(o.c===1)return t>=WX.set-10&&t<1260;
+  const tt=t<300?t+1440:t,on=WX.set-25+o.r1*110,off=1290+o.r2*150;
+  if(tt>=on&&tt<off)return true;
+  return o.r3<.3&&t>=375+o.r1*40&&t<WX.rise+20;
+}
+const cotLit=t=>(t>=WX.set-20&&t<1380)||(t>=330&&t<WX.rise+10);
+const ease=f=>f<.5?2*f*f:1-2*(1-f)**2;
+function boatState(t){
+  if(t>=DEP_H&&t<DEP_H+D)return{X:PIERX+(DOCKX-PIERX)*ease((t-DEP_H)/D),dir:1,mv:true};
+  if(t>=DEP_L&&t<DEP_L+D)return{X:DOCKX+(PIERX-DOCKX)*ease((t-DEP_L)/D),dir:-1,mv:true};
+  if(t>=DEP_H+D&&t<DEP_L)return{X:DOCKX,dir:-1,mv:false};
+  return{X:PIERX,dir:1,mv:false};
+}
+
+/* ---------- drawing ---------- */
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
+function drawSky(top,bot){
+  const N=12,cols=[];for(let i=0;i<=N;i++){const c=mix(top,bot,i/N);cols.push((0xff000000|((c[2]|0)<<16)|((c[1]|0)<<8)|(c[0]|0))>>>0)}
+  for(let y=0;y<=HZ;y++){const f=Math.pow(y/HZ,1.4)*N,b=Math.floor(f),q=f-b,row=y*W;
+    for(let x=0;x<W;x++)u32[row+x]=cols[Math.min(N,b+(q>BAY[(y&3)*4+(x&3)]?1:0))]}
+  g.putImageData(img,0,0,0,0,W,HZ+1);
+}
+function glow(x,y,r,c,a){const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,css(c,a));gr.addColorStop(1,css(c,0));g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
+function drawMoon(mx,my,ph,a){
+  const r=5,k=Math.cos(2*Math.PI*ph);
+  for(let dy=-r;dy<=r;dy++){const hw=Math.sqrt(r*r-dy*dy);for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r+1)continue;
+    const xn=hw>0?dx/hw:0,lit=ph<.5?xn>k:xn<-k;
+    g.fillStyle=lit?(hs(dx*5+dy*11)>.86?`rgba(214,208,188,${a})`:`rgba(246,241,222,${a})`):`rgba(60,66,92,${a*.45})`;g.fillRect(mx+dx,my+dy,1,1)}}
+}
+function drawBoat(b,dir,mv,dark,lamp,rt){
+  const y=HZ+8+Math.round(Math.sin(rt*1.6)*.6),mx=b+dir;
+  g.fillStyle='rgba(0,0,0,.2)';g.fillRect(b-6,y+3,12,1);
+  g.fillStyle=shade('#4a3b2e',dark);g.fillRect(mx,y-14,1,14);
+  for(let r=0;r<11;r++){const wd=Math.round((r+1)*.6);g.fillStyle=shade(r>7?'#d8d1c2':'#f3eee2',dark);g.fillRect(dir>0?mx-wd:mx+1,y-13+r,wd,1)}
+  for(let r=0;r<7;r++){const wd=Math.round((r+1)*.45);if(!wd)continue;g.fillStyle=shade('#e6dfcf',dark);g.fillRect(dir>0?mx+1:mx-wd,y-9+r,wd,1)}
+  g.fillStyle=shade('#c23b3b',dark);g.fillRect(dir>0?mx-2:mx+1,y-15,2,1);
+  g.fillStyle=shade('#e9e2d0',dark);g.fillRect(b-7,y,14,1);
+  g.fillStyle=shade('#7a3428',dark);g.fillRect(b-6,y+1,12,1);g.fillRect(b-5,y+2,10,1);
+  if(lamp>.1){g.globalCompositeOperation='lighter';glow(b-dir*6,y-1,5,[255,200,120],.6*lamp);g.globalCompositeOperation='source-over';g.fillStyle='#ffd27a';g.fillRect(b-dir*6,y-1,1,1)}
+  if(mv){g.fillStyle='rgba(240,245,250,.5)';const k=Math.floor(rt*4);for(let i=1;i<7;i++)if(hs(i*3+k)>.35)g.fillRect(b-dir*(7+i*3),y+2+(i%2),2,1)}
+}
+function fig(x,y,coat,dark,arm){
+  g.fillStyle=shade('#e8c39e',dark);g.fillRect(x,y,2,1);
+  g.fillStyle=shade(coat,dark);g.fillRect(x,y+1,2,2);if(arm!=null)g.fillRect(x+2,y+(arm?0:1),1,1);
+  g.fillStyle=shade('#1d2230',dark);g.fillRect(x,y+3,2,1);
+}
+const FONT={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'111001111001111',4:'101101111001001',5:'111100111001111',6:'111100111101111',7:'111001010010010',8:'111101111101111',9:'111101111001111',':':'01010'};
+function drawText(s,x,y,sc,col){g.fillStyle=col;for(const ch of s){const f=FONT[ch],w=ch===':'?1:3;for(let i=0;i<f.length;i++)if(f[i]==='1')g.fillRect(x+(i%w)*sc,y+Math.floor(i/w)*sc,sc,sc);x+=(w+1)*sc}}
+const textW=(s,sc)=>[...s].reduce((a,ch)=>a+((ch===':'?1:3)+1)*sc,-sc);
+
+let lastF=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(ts-lastF<66)return;lastF=ts;
+  const d=now(),t=mins(d),rt=Date.now()/1000,w=weather(),sn=sunAt(t),e=sn.e;
+  const night=cl((-e-.02)/.25);
+  const dark=cl(cl((.18-e)/.45)*.74+(sn.day?w.cloud*.12:0)+(w.storm?.15:0),0,.85);
+  let[top,bot]=key(SKY,e);
+  const cg=cl(w.cloud*.5+(w.rain||w.snow?.25:0)+(w.storm?.25:0)+w.fog*.35);
+  top=mix(top,grey(top),cg);bot=mix(bot,grey(bot),cg);
+  if(w.storm){top=mix(top,[30,33,42],.4);bot=mix(bot,[50,54,64],.4)}
+  drawSky(top,bot);
+
+  /* stars, shooting stars */
+  if(night>0){
+    for(const s of STARS){const x=Math.round(px(s.X));if(x<0||x>=W)continue;
+      const a=night*(1-w.cloud*.85)*(1-w.fog)*(.3+.7*s.b)*(.55+.45*Math.sin(rt*(1+s.b*3)+s.i))*cl((HZ-s.y)/30);if(a<.03)continue;
+      const y=s.y|0;g.fillStyle=`rgba(255,250,235,${a})`;g.fillRect(x,y,1,1);
+      if(s.b>.95){g.fillStyle=`rgba(255,250,235,${a*.35})`;g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}}
+    const k=Math.floor(rt/23),ph=rt-k*23;
+    if(night>.6&&w.cloud<.6&&hs(k*3.1)<.35&&ph<1.2){const sx=px(-2+hs(k)*4)+ph*90,sy=8+hs(k+1)*30+ph*28;
+      for(let j=0;j<12;j++){g.fillStyle=`rgba(255,255,240,${(1-j/12)*(1-ph/1.2)})`;g.fillRect(Math.round(sx-j*3),Math.round(sy-j*.93),2,1)}}
+  }
+  /* moon & sun */
+  let sun=null,moon=null;
+  if(!sn.day){const q=sn.p,mx=Math.round(px(-1.5+3*q)),my=Math.round(HZ-8-(HZ-26)*Math.sin(Math.PI*q)),a=cl(night*1.5)*(1-w.cloud*.75)*(1-w.fog*.6);
+    if(a>.02&&mx>-30&&mx<W+30){glow(mx,my,22,[200,210,255],.18*a);drawMoon(mx,my,moonPh(d),a);moon=[mx,a]}}
+  else{const p=sn.p,sx=Math.round(px(-1.5+3*p)),sy=Math.round(HZ-6-(HZ-22)*Math.sin(Math.PI*p)),sc=mix([255,140,60],[255,246,214],cl(e*3)),a=cl(1-w.cloud*.8-w.fog*.5);
+    if(sx>-40&&sx<W+40&&a>.05){g.globalCompositeOperation='lighter';glow(sx,sy,30,sc,.3*a);g.globalCompositeOperation='source-over';g.fillStyle=css(sc,a);disc(g,sx,sy,4,999);sun={x:sx,c:sc,a}}}
+  /* clouds */
+  const[c1,c2]=key(CLD,e),cd=cl((w.cloud-.4)*1.6+(w.rain||w.snow?.25:0)+(w.storm?.3:0));
+  const lit=css(mix(c1,mix(grey(c1),[0,0,0],.25),cd),.96),shd=css(mix(c2,mix(grey(c2),[0,0,0],.35),cd),.96);
+  const nc=Math.round(1+Math.pow(w.cloud,1.2)*39);
+  for(let i=0;i<nc;i++){const c=CLOUDS[i],X=((c.X+rt/60*.01*c.sp+3)%6+6)%6-3,x=Math.round(px(X)),y=c.y;if(x<-60||x>W+60)continue;
+    g.fillStyle=shd;for(const p of c.p)disc(g,x+p.dx,y+p.dy,p.r,y+3);
+    g.fillStyle=lit;for(const p of c.p)disc(g,x+p.dx-1,y+p.dy-1,p.r-1,y+1)}
+  /* gulls */
+  if(sn.day&&e>.08&&!w.rain&&!w.snow){g.fillStyle=css(mix([40,44,56],top,.2),.85);
+    for(let i=0;i<5;i++){const X=((hs(i+40)*6+rt*.004*(1+i*.15))%6)-3,x=Math.round(px(X)),y=Math.round(28+hs(i+50)*26+Math.sin(rt*.45+i)*4);if(x<-3||x>W+3)continue;
+      const f=Math.floor(rt*2.5+i)%2;g.fillRect(x-2,y-f,1,1);g.fillRect(x-1,y,3,1);g.fillRect(x+2,y-f,1,1)}}
+
+  /* everything below drifts a pixel or two over hours, against burn-in */
+  const ox=Math.round(2*Math.sin(rt/1700)),oy=Math.round(Math.sin(rt/2300));
+  g.save();g.translate(ox,oy);
+  const s1=mix(bot,[20,58,92],.45),s2=mix(top,[4,14,30],.6);
+  for(let i=0;i<8;i++){const y0=HZ+Math.floor(i*(H-HZ)/8),y1=HZ+Math.floor((i+1)*(H-HZ)/8);g.fillStyle=css(mix(s1,s2,i/7));g.fillRect(-4,y0,W+8,y1-y0+(i===7?4:0))}
+  g.fillStyle=css(mix(s1,[255,255,255],.1));g.fillRect(-4,HZ,W+8,1);
+  const wv=cl(w.wind/35);
+  for(let y=HZ+2,i=0;y<H+2;i++){const p=(y-HZ)/(H-HZ),n=Math.round((3+wv*9)*(1+p*1.5)),len=Math.round(1+p*6+wv*2),sp=(2+p*10)*(i%2?1:-.6),base=mix(s1,s2,p),span=W+40;
+    g.fillStyle=css(mix(base,[255,255,255],.2+wv*.12),.6);
+    for(let j=0;j<n;j++){const x=(((hs(i*31+j*7)*span+rt*sp)%span)+span)%span-20;g.fillRect(x|0,y,len,1)}
+    g.fillStyle=css(mix(base,[0,0,0],.3),.5);
+    for(let j=0;j<n;j+=2){const x=(((hs(i*17+j*5+3)*span-rt*sp*.7)%span)+span)%span-20;g.fillRect(x|0,y+1,len+1,1)}
+    y+=2+Math.floor(p*4)}
+  const refl=(x,c,a)=>{for(let y=HZ+1;y<H+2;y+=2){const p=(y-HZ)/(H-HZ),hw=(1+p*7)*(.45+.55*Math.sin(rt*2.1+y*1.3));if(hw<.4)continue;g.fillStyle=css(c,a*(1-p*.6));g.fillRect(Math.round(x-hw),y,Math.round(hw*2)+1,1)}};
+  if(sun&&sun.x>-10&&sun.x<W+10)refl(sun.x,sun.c,.4*sun.a);
+  if(moon)refl(moon[0],[235,232,215],.3*moon[1]);
+
+  /* land, tinted for the hour */
+  tlc.globalCompositeOperation='source-over';tlc.clearRect(0,0,tl.width,H);tlc.drawImage(land,0,0);tlc.globalCompositeOperation='source-atop';
+  if(dark>0){tlc.fillStyle=`rgba(10,16,44,${dark})`;tlc.fillRect(0,0,tl.width,H)}
+  const wm=cl(1-Math.abs(e)/.15)*(1-w.cloud*.7);if(wm>0){tlc.fillStyle=`rgba(255,130,60,${.22*wm})`;tlc.fillRect(0,0,tl.width,H)}
+  if(w.fog){tlc.fillStyle='rgba(160,170,185,.3)';tlc.fillRect(0,0,tl.width,H)}
+  g.drawImage(tl,-8,0);
+  g.fillStyle=`rgba(235,240,245,${.55*(1-dark*.6)})`;const fk=Math.floor(rt*2);
+  for(let x=FOAM[0];x<=FOAM[1];x++)if(hs(x*3+fk)>.62)g.fillRect(x,FOAM[2],hs(x+fk)>.8?2:1,1);
+
+  /* lights */
+  const lamp=cl((.12-e)/.2),lb=Math.max(cl((.06-e)/.12),(w.fog||w.storm)?.75:0),WC=['#ffd27a','#ffe2a6','#f6b45a'];
+  if(S.view==='harbour'){
+    g.globalAlpha=cl(.25+lamp);
+    for(const o of WINS)if(winLit(o,t)){g.fillStyle='rgba(255,200,110,.13)';g.fillRect(o.x-1,o.y-1,o.w+2,o.h+2);g.fillStyle=WC[o.tone];g.fillRect(o.x,o.y,o.w,o.h)}
+    g.globalAlpha=1;
+    if(lamp>.05)for(const[x,y]of LAMPS){g.globalCompositeOperation='lighter';glow(x,y,7,[255,200,120],.5*lamp);g.globalCompositeOperation='source-over';g.fillStyle='#ffe2a6';g.fillRect(x,y,1,1)}
+  }else{
+    if(cotLit(t)){g.globalAlpha=cl(.25+lamp);g.fillStyle='rgba(255,200,110,.15)';g.fillRect(COT.x-1,COT.y-1,5,5);g.fillStyle='#ffd27a';g.fillRect(COT.x,COT.y,3,3);g.globalAlpha=1}
+    g.fillStyle=lb>0?css(mix([143,179,201],[255,241,184],lb)):shade('#8fb3c9',dark);g.fillRect(LT.tx-3,LT.yt-8,6,4);
+  }
+  if(w.temp<14||t>1080||t<480)for(const[x,y]of CHIM)for(let i=0;i<6;i++){const a=fr(rt*.12+i/6+x*.013),s=a>.45?2:1;
+    g.fillStyle=`rgba(205,210,220,${.35*(1-a)*(1-dark*.5)})`;g.fillRect(Math.round(x+a*9*(.4+wv)+Math.sin(rt*.7+i)*.8),Math.round(y-a*14),s,s)}
+
+  /* people */
+  const wave=Math.floor(rt*2.5)%2;
+  if(S.view==='lighthouse'){
+    const atDock=(t>=DEP_H+D-1&&t<DEP_H+D+25)||(t>=DEP_L-12&&t<DEP_L+1);
+    if(t>=1260&&t<1270)fig(LT.tx-6,LT.yt-5,'#2b3a55',dark,wave);
+    else if(atDock)fig(LT.de+6,HZ+4,'#2b3a55',dark,(t<DEP_H+D+3||t>=DEP_L-1)?wave:null);
+    else if(t>=480&&t<1020)fig(Math.round(LT.c0+4+(LT.tx-12-LT.c0)*(.5+.5*Math.sin(rt/7))),LT.cb-4,'#2b3a55',dark,null);
+  }else{
+    const atP=(t>=DEP_L+D-1&&t<DEP_L+D+25)||(t>=DEP_H-12&&t<DEP_H+1);
+    if(atP)fig(HB.pe-6,HZ+4,'#a8453a',dark,(t<DEP_L+D+3||t>=DEP_H-1)?wave:null);
+  }
+  /* the post boat: one world, two screens */
+  const bs=boatState(t),bx=px(bs.X);
+  if(bx>-24&&bx<W+24)drawBoat(Math.round(bx),bs.dir,bs.mv,dark,lamp,rt);
+  if(unread()){const ex=S.view==='lighthouse'?LT.de+10:HB.pe-14,ey=HZ-4+(Math.floor(rt*1.2)%2);
+    g.fillStyle='rgba(255,236,180,.25)';g.fillRect(ex-1,ey-1,8,6);g.fillStyle='#f6f1e3';g.fillRect(ex,ey,6,4);
+    g.fillStyle='#b0a48a';g.fillRect(ex,ey,1,1);g.fillRect(ex+5,ey,1,1);g.fillRect(ex+1,ey+1,1,1);g.fillRect(ex+4,ey+1,1,1);g.fillStyle='#c23b3b';g.fillRect(ex+2,ey+2,2,1)}
+  /* the lighthouse beam sweeps across both screens */
+  if(lb>0){const LX=Math.round(px(LHX))+6,LY=31,th=rt*Math.PI*2/12,c=Math.cos(th),s=Math.sin(th),len=c*320,a=lb*(.16+.3*Math.max(0,s))*(w.fog?1.5:1);
+    g.globalCompositeOperation='lighter';
+    if(Math.abs(len)>2){const gr=g.createLinearGradient(LX,0,LX+len,0);gr.addColorStop(0,`rgba(255,236,170,${a})`);gr.addColorStop(1,'rgba(255,236,170,0)');g.fillStyle=gr;const sp=Math.abs(len)*.07;
+      g.beginPath();g.moveTo(LX,LY-1);g.lineTo(LX+len,LY-1-sp);g.lineTo(LX+len,LY+1+sp);g.lineTo(LX,LY+1);g.fill()}
+    const f=lb*Math.exp(-((c/.2)**2))*(s>0?1:.15);if(f>.02)glow(LX,LY,20,[255,240,190],.75*f);
+    glow(LX,LY,8,[255,230,160],.4*lb);g.globalCompositeOperation='source-over'}
+  g.restore();
+
+  /* weather overlays */
+  if(w.fog){const fc=mix(bot,[190,195,205],.5),gr=g.createLinearGradient(0,HZ-40,0,H);gr.addColorStop(0,css(fc,0));gr.addColorStop(.35,css(fc,.6));gr.addColorStop(1,css(fc,.35));g.fillStyle=gr;g.fillRect(0,HZ-40,W,H)}
+  if(w.rain>0){const n=Math.round(w.rain*160),sw=W*1.3;g.fillStyle='rgba(185,205,235,.45)';
+    for(let i=0;i<n;i++){const x=Math.round((((hs(i)*sw+rt*(30+w.wind))%sw)+sw)%sw-W*.15),y=Math.round((hs(i*2.7)*H+rt*(150+hs(i)*60))%H);g.fillRect(x,y,1,2);g.fillRect(x-1,y+2,1,2)}
+    const k=Math.floor(rt*6);g.fillStyle='rgba(220,230,245,.35)';for(let i=0;i<n/4;i++)g.fillRect(Math.round(hs(i*5+k)*W),Math.round(HZ+3+hs(i*9+k)*(H-HZ-3)),1,1)}
+  if(w.snow>0){const n=Math.round(w.snow*140);g.fillStyle='rgba(250,252,255,.85)';
+    for(let i=0;i<n;i++){const y=Math.round((hs(i*3.3)*H+rt*(8+hs(i)*12))%H),x=Math.round((((hs(i)*W+Math.sin(rt*.8+i)*4+rt*w.wind*.2)%W)+W)%W),s=hs(i*7)>.7?2:1;g.fillRect(x,y,s,s)}}
+  if(w.storm){const k=Math.floor(rt/9),ph=rt-k*9;if(hs(k*1.7)<.45&&ph<.35&&(ph<.08||(ph>.15&&ph<.24))){
+    g.fillStyle='rgba(230,235,255,.45)';g.fillRect(0,0,W,H);
+    let x=Math.round(px(-1.5+hs(k)*3)),y=0;g.fillStyle='#f4f6ff';while(y<HZ-4){const nx=x+Math.round((hs(k*7+y)-.5)*6);g.fillRect(Math.min(x,nx),y,Math.abs(nx-x)+1,1);g.fillRect(nx,y,1,4);x=nx;y+=4}}}
+
+  /* clock */
+  if(S.clock){const h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0'),s=S.h24?String(h).padStart(2,'0')+':'+m:((h%12)||12)+':'+m,sc=2,tw=textW(s,sc);
+    const cx=(S.view==='harbour'?8:W-tw-8)+Math.round(3*Math.sin(rt/600)),cy=8+Math.round(2*Math.sin(rt/900));
+    drawText(s,cx+1,cy+1,sc,`rgba(0,0,0,${.25*(1-night)})`);drawText(s,cx,cy,sc,`rgba(235,240,250,${.45+.35*(1-night)})`)}
+}
+
+/* ---------- the letters ---------- */
+const MARGO=[
+`Dear Tobias,\n\nPell swears the crossing gets longer every year. I told him it's the same sea, it's his knees that have changed.\n\nI'm sending a loaf of the dark rye, the one you pretended not to like and then ate in two days. The council has voted, again, to fix the church clock. It has said twenty past four since March. I've grown fond of it. It's always teatime somewhere.\n\nWrite back with news of the gulls.\n— Margo`,
+`Tobias,\n\nA stranger came into the bakery today and asked which way the lighthouse was. I pointed out the window. He looked at it for a long while, bought six buns and left without another word. I can't decide if that's romantic or suspicious.\n\nThe harbour master has a new dog. It is enormous and afraid of crabs. Every morning they have a standoff at the end of the pier, and the crab wins.\n— M.`,
+`Dear T.,\n\nI tried a new recipe: honey and sea-salt buns. Half the town loves them. The other half says salt belongs in the sea. I'm sending you three so you can be the deciding vote.\n\nAlso, and I say this as a friend, the lamp was late last Thursday. Only by a minute. Mrs. Abernathy noticed. Mrs. Abernathy notices everything.\n— Margo`,
+`Tobias,\n\nThe children down the lane have started a club. Its only activity is waving at your light when it comes round. They're very strict about it. If you miss a sweep, you have to wave twice on the next one.\n\nI've been made an honorary member because I give them the broken biscuits. I thought you should know you have fans.\n— Margo`,
+`Dear Tobias,\n\nMarket day. I sold out by ten and spent the rest of the morning pretending to be busy so I wouldn't have to talk to Fennick about his roof.\n\nPell says you've been painting. He wouldn't say what. He made the face of a man keeping a secret badly.\n— M.`,
+`Tobias,\n\nThe fog sat on the harbour all morning and the whole town went quiet. You could hear the bell buoy from my kitchen.\n\nI kept thinking of you out there with nobody to talk to but the gulls and that creaking stair. Then I remembered you prefer it. Then I sent this letter anyway.\n— M.`,
+`Dear Tobias,\n\nIt's my birthday on... never mind when. Pell will tell you; he tells everyone everything.\n\nI don't want a present. I want a description of the sunrise from the top of the light, in as many words as you can be bothered to write. Nobody else can give me that one.\n— Margo`];
+const TOBIAS=[
+`Dear Margo,\n\nThe rye survived the crossing better than Pell did. The gulls are well and have elected a new leader, a large grey bird with one bad foot, whom I have named Councillor. He also does nothing for months at a time, so he'll fit right in.\n\nPlease don't let them fix the clock. I can see the tower from the gallery with the glass, and I like knowing that over there it's always teatime.\n— T.`,
+`Margo,\n\nNo stranger has come. If he does, I'll tell you which to be: romantic or suspicious.\n\nI'd like to meet the dog. I'm afraid of very little out here except the third stair from the top, which creaks in a voice exactly like my late uncle's. I counted the ships last night: four out, two back. I'll keep the lamp turning a bit brighter.\n— Tobias`,
+`Dear M.,\n\nHoney and salt: yes. Put me down as yes. Put me down twice.\n\nThursday was not my fault. A moth got into the lantern room and had to be escorted out with great ceremony, because one does not rush a guest. Please give Mrs. Abernathy my regards and tell her the moth is doing well.\n— Tobias`,
+`Margo,\n\nTell the club I've seen them. (I haven't; it's very far.) But here is what I'll do: at nine o'clock every night I'll stand on the gallery and wave back at the town, for as long as the club exists.\n\nThat's a proper rule. They'll appreciate a proper rule. Enclosed: a feather for the club's treasury. Councillor dropped it.\n— T.`,
+`Dear Margo,\n\nPell is a terrible boatman and an even worse liar. I have been painting the cottage door. It was grey. It is now the blue of your shutters, the ones I can see from the gallery when the morning is clear.\n\nIt seemed only right that you should be able to see something of mine. Bring a glass.\n— Tobias`,
+`Margo,\n\nI don't prefer it. I'm used to it, which is a different thing wearing the same coat.\n\nFog days are long. I read, I polish the brass until I can see a worse-looking man in it, and I listen for Pell's bell. Your letters are how I know what day it is.\n— T.`,
+`Margo,\n\nThe sky goes the colour of the inside of a shell, and the sea catches it a moment later, as if it were waiting to be told. The gulls go up all at once.\n\nThe town is a grey line until the sun finds your windows first, always yours first, I don't know why, and then the whole harbour lights up like a struck match.\n\nThat's the sunrise. Happy birthday.\n— T.`];
+const PS_M={clear:'P.S. Not a cloud over Saltmere today. Pell has no excuse for being late.',cloudy:"P.S. Grey all morning. I've kept the ovens going just for the warmth.",rain:'P.S. Pell arrived dripping and stood by the ovens until he steamed.',snow:"P.S. Snow on the rooftops! The children have built a lighthouse out of it. It's leaning.",storm:'P.S. Stay inside tonight. The harbour master has tied everything down twice.',fog:"P.S. Fog so thick I couldn't see your light. Keep it turning anyway."};
+const PS_T={clear:'P.S. Clear enough today that I could see your chimney smoking.',cloudy:'P.S. Low cloud all afternoon. The gulls sulked.',rain:"P.S. Rain on the lantern glass all day. It sounds like someone drumming their fingers.",snow:'P.S. Snow on the gallery rail. Councillor walked across it and left a very official trail.',storm:"P.S. Big sea running tonight. The light will be on, don't you worry.",fog:'P.S. Fog. I sounded the horn every two minutes. If you heard it, that was me saying hello.'};
+
+function currentLetter(){const d=now(),t=mins(d),dn=dayNum(d),lh=S.view==='lighthouse',n=t>=(lh?DEP_H:DEP_L)+D?dn:dn-1;return{n,lh,L:(lh?MARGO:TOBIAS)[((n%7)+7)%7]}}
+function unread(){return(READ[S.view]??-1e9)<currentLetter().n}
+function openLetter(){
+  const{n,lh,L}=currentLetter(),w=weather(),dt=new Date(2026,0,1+n);
+  $('lFrom').textContent=lh?'The Bell Bakery, Saltmere':'Gull Rock Light';
+  $('lDate').textContent=dt.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  const body=$('lBody');body.textContent='';
+  for(const p of[...L.split('\n\n'),(lh?PS_M:PS_T)[w.kind]]){const el=document.createElement('p');el.style.whiteSpace='pre-line';el.textContent=p;body.append(el)}
+  $('let').hidden=false;READ[S.view]=n;try{localStorage.setItem(RKEY,JSON.stringify(READ))}catch(e){}
+  bar.classList.remove('on');const ar=$('let').querySelector('article');ar.scrollTop=0;$('lClose').focus({preventScroll:true});
+}
+
+/* ---------- UI ---------- */
+const bar=$('bar');let barT,wl=null;
+async function lock(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lock()});
+cv.addEventListener('click',()=>{$('bPost').classList.toggle('new',unread());bar.classList.add('on');clearTimeout(barT);barT=setTimeout(()=>bar.classList.remove('on'),6000);lock()});
+$('bPost').onclick=openLetter;
+$('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){}lock()};
+$('lClose').onclick=()=>{$('let').hidden=true};
+$('let').onclick=e=>{if(e.target.id==='let')$('let').hidden=true};
+function wxLine(){
+  if(WX.ok){const w=weather();return`Live weather for ${S.city||'your city'}: ${Math.round(WX.temp)}°, ${LABEL[w.kind]}. Sunrise ${fmtMin(WX.rise)}, sunset ${fmtMin(WX.set)}.`}
+  return S.lat!=null?`Saved: ${S.city}. Waiting for the weather service.`:'No city yet, so the sky follows a standard day (sunrise 7:00, sunset 17:30).';
+}
+function openSet(){
+  $('fView').value=S.view;$('fCity').value=S.city||'';$('fWx').value=S.wx;$('fTime').value=S.time;$('fClock').checked=S.clock;$('f24').checked=S.h24;
+  $('fMsg').textContent=wxLine();$('set').hidden=false;bar.classList.remove('on');
+}
+$('bSet').onclick=openSet;
+$('fFind').onclick=async()=>{
+  const q=$('fCity').value.trim();if(!q)return;$('fMsg').textContent='Looking…';
+  try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(q));const j=await r.json(),p=j.results&&j.results[0];if(!p)throw new Error('none');
+    S.lat=p.latitude;S.lon=p.longitude;S.city=[p.name,p.admin1,p.country_code].filter(Boolean).join(', ');save();
+    $('fMsg').textContent=`Found ${S.city}. Fetching the sky…`;await getWx();$('fMsg').textContent=wxLine();
+  }catch(e){$('fMsg').textContent="Couldn't look that up. Check the spelling, or this preview may not be allowed to reach the weather service. On your phone and tablet it will work."}
+};
+$('fForm').onsubmit=e=>{
+  e.preventDefault();const v=$('fView').value;
+  S.wx=$('fWx').value;S.time=$('fTime').value;S.clock=$('fClock').checked;S.h24=$('f24').checked;
+  if(v!==S.view){S.view=v;if(location.hash)history.replaceState(null,'','#'+v);resize()}
+  save();$('set').hidden=true;
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('let').hidden=true;$('set').hidden=true}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((h==='harbour'||h==='lighthouse')&&h!==S.view){S.view=h;resize()}});
+addEventListener('resize',resize);
+
+resize();getWx();setInterval(getWx,15*60e3);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
