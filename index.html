@@ -552,7 +552,7 @@ function makeMap(){
   const L=lightNow();lastL=L;
   el.map=document.createElement('div');el.map.id='nycmap';document.body.insertBefore(el.map,cv);
   const R=8;map=new maplibregl.Map({container:el.map,style:style(L),center:HOME.center,zoom:HOME.zoom,bearing:BEARING,pitch:0,minZoom:11,maxZoom:17.5,
-    maxBounds:[[LON0-R/KX,LAT0-R/KY],[LON0+R/KX,LAT0+R/KY]],dragRotate:false,pitchWithRotate:false,touchPitch:false,renderWorldCopies:false,fadeDuration:120,pixelRatio:Math.min(devicePixelRatio||1,1.2),
+    maxBounds:[[LON0-R/KX,LAT0-R/KY],[LON0+R/KX,LAT0+R/KY]],dragRotate:false,pitchWithRotate:false,touchPitch:false,renderWorldCopies:false,fadeDuration:120,pixelRatio:Math.min(devicePixelRatio||1,1),
     attributionControl:{compact:true,customAttribution:'Train times: MTA · Games: ESPN'}});
   map.touchZoomRotate.disableRotation();if(map.keyboard&&map.keyboard.disableRotation)map.keyboard.disableRotation();
   map.setPadding({left:boardW(),top:0,right:0,bottom:0});
